@@ -6,6 +6,27 @@ let _sanitizeHTML
 let isConfigured = false
 
 /**
+ * DOMPurify's DOM-clobbering guard removes an id or a name whose value is
+ * also a property of document or of a form element (name, title, location,
+ * action, role), and reports nothing. A label then points at no field, and a
+ * field with no name is left out of its form's data. In debug mode each such
+ * removal is reported, so the cause can be found.
+ */
+const warnOfRemovedNames = (removed = []) => {
+  const formEl = document.createElement('form')
+
+  removed.forEach(({ attribute, from }) => {
+    const isNameAttr = attribute !== undefined && attribute !== null && ['id', 'name'].includes(attribute.name)
+
+    if (isNameAttr && (attribute.value in document || attribute.value in formEl)) {
+      const tag = String(from !== undefined && from !== null ? from.nodeName : 'element').toLowerCase()
+
+      spyneWarn(`SPYNE WARNING: ${attribute.name}="${attribute.value}" was removed from a <${tag}> by the sanitizer, because "${attribute.value}" is also a property of document or of a form element. Use a different value.`)
+    }
+  })
+}
+
+/**
  * Configures the template-layer sanitizer.
  *
  * Sanitization is always on. The three-level posture:
@@ -71,7 +92,15 @@ const sanitizeHTMLConfigure = (config = {}) => {
     ...(allowIframe !== true && isRichtext ? { FORBID_TAGS: ['iframe'] } : {})
   }
 
-  const sanitizeWithPolicy = (html) => DOMPurify.sanitize(html, domPurifyConfig)
+  const sanitizeWithPolicy = debug === true
+    ? (html) => {
+        const clean = DOMPurify.sanitize(html, domPurifyConfig)
+
+        warnOfRemovedNames(DOMPurify.removed)
+
+        return clean
+      }
+    : (html) => DOMPurify.sanitize(html, domPurifyConfig)
 
   _sanitizeHTML = sanitizeWithPolicy
 

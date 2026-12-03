@@ -26,6 +26,26 @@ describe('sanitization security', () => {
     })
   })
 
+  describe('an id or a name removed, with debug off', () => {
+    it('should remove it and report nothing', () => {
+      const suppressed = window.SPYNE_SUPPRESS_WARNINGS
+      const consoleWarn = console.warn
+      const warnings = []
+
+      window.SPYNE_SUPPRESS_WARNINGS = false
+      console.warn = (...args) => warnings.push(args.join(' '))
+
+      const clean = String(sanitizeHTML('<input id="title" name="name">'))
+
+      console.warn = consoleWarn
+      window.SPYNE_SUPPRESS_WARNINGS = suppressed
+
+      expect(clean).to.not.include('id="title"')
+      expect(clean).to.not.include('name="name"')
+      expect(warnings).to.deep.equal([])
+    })
+  })
+
   describe('sanitizeAttribute', () => {
     it('should block event-handler attributes', () => {
       expect(sanitizeAttribute('onclick', 'evil()').allowed).to.be.false
