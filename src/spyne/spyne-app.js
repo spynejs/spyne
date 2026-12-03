@@ -7,7 +7,7 @@ import { sanitizeDataConfigure } from './utils/sanitize-data.js'
 import { addPluginsToggleWindowEvents } from './utils/spyne-plugins-toggle.js'
 
 const _channels = new ChannelsMap()
-const version = '0.27.0'
+const version = '0.27.1'
 
 class SpyneApplication {
   /**
@@ -42,7 +42,7 @@ class SpyneApplication {
   init(config = {}, testMode = false) {
     // this.channels = new ChannelsMap();
     /*!
-     * Spyne 0.27.0
+     * Spyne 0.27.1
      * https://spynejs.org
      *
      * @license

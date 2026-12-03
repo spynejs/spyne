@@ -249,6 +249,14 @@ const reducedRoutesArr = [
   {
     pageId: 'work',
     topicId: 'items',
+    itemId: '',
+    navLevel: 2,
+    title: 'ITEMS',
+    href: '/work/items'
+  },
+  {
+    pageId: 'work',
+    topicId: 'items',
     itemId: 'contact',
     title: 'CONTACT',
     href: '/work/items/contact',

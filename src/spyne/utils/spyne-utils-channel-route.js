@@ -152,16 +152,20 @@ export class SpyneUtilsChannelRoute {
         o[routeName] = sanitizeStr(key)
 
         if (isObject === true) {
-          if (keys(o).length === 1) {
-            const subRouteName = path(['routePath', 'routeName'], val)
-            if (subRouteName) {
-              const oBase = clone(o)
-              oBase[subRouteName] = ''
-              oBase.navLevel = keys(objAcc).length
-              oBase.title = getLinkText(key)
-              oBase.href = getHREF(oBase)
-              acc.push(oBase)
-            }
+          // A branch is itself a page: /work above /work/services, and
+          // /work/items above /work/items/contact. It gets a link of its
+          // own at whatever depth it stands, with the key of the level
+          // below it set to ''. The structural key 'routePath' is a
+          // wrapper, not a page, so a routePath nested directly inside
+          // another gets no link of its own.
+          const subRouteName = path(['routePath', 'routeName'], val)
+          if (subRouteName && key !== 'routePath') {
+            const oBase = clone(o)
+            oBase[subRouteName] = ''
+            oBase.navLevel = keys(objAcc).length
+            oBase.title = getLinkText(key)
+            oBase.href = getHREF(oBase)
+            acc.push(oBase)
           }
           o = createInitialValFn(accMain, val, o)
         } else {
