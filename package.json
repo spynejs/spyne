@@ -1,7 +1,7 @@
 {
   "name": "spyne",
-  "version": "0.27.1",
-  "description": "Reactive Real-DOM Framework for Advanced Javascript applications",
+  "version": "0.27.2",
+  "description": "SpyneJS Core: a frontend application framework that keeps generated code understandable as agents continue to change it.",
   "sideEffects": true,
   "main": "./lib/spyne.esm.js",
   "module": "./lib/spyne.esm.js",

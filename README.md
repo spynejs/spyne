@@ -4,15 +4,43 @@
 [![GitHub license](https://img.shields.io/github/license/spynejs/spyne.svg?longCache=true&style=flat-square)](https://github.com/spynejs/spyne/blob/master/LICENSE)
 ![Tests](https://github.com/spynejs/spyne/actions/workflows/tests.yml/badge.svg?branch=main)
 
-SpyneJS is a full frontend framework for building modular, scalable web applications — structured for collaborative development between developers and AI assistants.
+SpyneJS is a frontend application framework that keeps generated code understandable as agents continue to change it. It is a complete framework and needs no React, Vue or Angular.
 
-It uses real DOM rendering, observable behavior streams, and pure, reusable logic to create applications that are easy to read, reason about, and extend.
+One wiring pattern, View, Behavior and Logic (VBL), carries each application's context, so a model's output is more precise. Views render to the real DOM, events and data travel on observable channels, and logic lives in pure functions.
 
-SpyneJS structures applications around the View–Behavior–Logic (VBL) architecture, giving developers and AI tools a clear roadmap for building, evolving, and maintaining software.
+It has run in production since 2018, including at large enterprise firms.
 
 ---
 
-## Installation
+## Start a project
+
+To start a new application, create one from a template:
+
+```bash
+npm create spyne my-app
+```
+
+or `npx spyne-cli create-app my-app`. The application comes with its pages,
+navigation, build and checks in place. `--material`, `--carbon` and
+`--bootstrap` create it in that design system.
+
+## For AI agents
+
+- **Docs as text:** [spynejs.com/llms.txt](https://spynejs.com/llms.txt) is an
+  index of the docs, and [spynejs.com/docs.md](https://spynejs.com/docs.md) is
+  the docs in one Markdown file.
+- **MCP server:** `npx -y spyne-cli mcp` serves the grammar, the API reference,
+  examples, the design systems, a project's checks and `create_app`.
+- **Skills and setup files:** `npx skills add spynejs/skills`, or see
+  [Agent Setup](https://spynejs.com/docs/platform/developer-tools/agent-setup).
+- **In an application made from a template,** read its `AGENTS.md` first.
+
+---
+
+## Add to an existing project
+
+This package, `spyne`, is SpyneJS Core: the framework that every application
+created above runs on. To use it directly in a project you already have:
 
 ```bash
 npm install spyne
