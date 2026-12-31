@@ -31,6 +31,9 @@ const isNonEmptyArr = allPass([is(Array), isNotEmpty])
 const isObjectFn = compose(allPass([isNotArr, is(Object)]))
 const isNonEmptyObjectFn = compose(allPass([isNotEmpty, isNotArr, is(Object)]))
 
+// A window event's source element is the window itself.
+const isWindowObj = (val) => typeof window !== 'undefined' && val === window
+
 const isString  = (val) => is(String, val)
 const isBoolean = (val) => is(Boolean, val)
 const isNumber  = (val) => is(Number, val)
@@ -199,9 +202,18 @@ export class ChannelPayloadFilter {
       // END TAP LOGGER
       const fMethod = where(filterJson)
 
+      // The object the filter compares: the channel payload, its source element,
+      // its event and its payload, as one. The window is left out. Copying it
+      // reads every property a window has, which are not the event's data:
+      // window.event would write over the payload's own event, a getter the
+      // browser has deprecated is reported against the app, and one that
+      // throws, as localStorage does where storage is not allowed, would throw
+      // here. The channel payload a listener receives is not this object and
+      // still carries the window as its srcElement.
       const getFilteringObj =  (v) => {
         const { payload, srcElement, event } = v || {}
-        const o = Object.assign({}, v, srcElement, event, payload)
+        const srcElementToCopy = isWindowObj(srcElement) ? undefined : srcElement
+        const o = Object.assign({}, v, srcElementToCopy, event, payload)
         // console.log('o is ',o);
         return o
       }
