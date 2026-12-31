@@ -340,16 +340,32 @@ export class SpyneUtilsChannelRouteUrl {
     return str.replace(slashRe, '$2').split('/')
   }
 
-  static convertSlashRouteStrToParamsObj(topLevelRoute, str, regexTokens) {
+  static convertSlashRouteStrToParamsObj(topLevelRoute, str, regexTokens, add404s = false) {
     const routeValue = str
     const valuesArr = this.createArrFromSlashStr(str)
     const paths = []
     const routedValuesArr = []
     let latestObj = topLevelRoute
+    // FOR add404s: A LEVEL IS TAKEN ONCE IT HAS READ A VALUE AND NO DEEPER LEVEL OPENED.
+    // A FURTHER VALUE THEN HAS NO LEVEL TO LAND ON: IT IS PAST THE DEEPEST LEVEL OF ITS BRANCH.
+    let levelIsTaken = false
+    let valuesAreReadIntoOwnLevels = true
+    let pathsLengthAtValuePastDeepestLevel
     const createParamsFromStr = (total, currentValue) => {
+      const pathsLengthBefore = paths.length
+      const levelObj = latestObj
+      if (levelIsTaken === true && valuesAreReadIntoOwnLevels === true && currentValue !== '' && pathsLengthAtValuePastDeepestLevel === undefined) {
+        pathsLengthAtValuePastDeepestLevel = pathsLengthBefore
+      }
       const routeValueStr = this.checkIfValueShouldMapToParam(latestObj, currentValue, regexTokens)
 
       latestObj = this.checkIfParamValueMatchesRegex(currentValue, latestObj)
+      // FOR add404s: A KEY WITH LEVELS OF ITS OWN THAT IS READ AS ANOTHER KEY OF ITS LEVEL
+      // (THE OTHER KEY MATCHES IT AS A PATTERN). THE VALUES AFTER IT ARE NOT READ INTO ITS
+      // OWN LEVELS, SO NONE OF THEM IS TAKEN AS A VALUE PAST THE DEEPEST LEVEL.
+      if (has(currentValue, levelObj) && is(Object, levelObj[currentValue]) && latestObj[currentValue] !== levelObj[currentValue]) {
+        valuesAreReadIntoOwnLevels = false
+      }
       const prevPathNotEqCurrentPath = (str) => str !== last(paths)
 
       const isEmptyOrNil = either(isEmpty, isNil)
@@ -368,9 +384,26 @@ export class SpyneUtilsChannelRouteUrl {
       } else if (objectFromRouteParam !== undefined) {
         latestObj = objectFromRouteParam
       }
+
+      if (objectFromStr !== undefined || objectFromRouteParam !== undefined) {
+        levelIsTaken = false
+      } else if (currentValue !== '' || paths.length > pathsLengthBefore) {
+        levelIsTaken = true
+      }
     }
 
     reduce(createParamsFromStr, 0, valuesArr)
+
+    // FOR add404s: A VALUE PAST THE DEEPEST LEVEL OF ITS BRANCH MAKES THE ADDRESS ONE
+    // THAT THE ROUTE CONFIG DOES NOT DEFINE. IT IS REPORTED THE WAY AN UNKNOWN VALUE AT
+    // THAT DEEPEST LEVEL ALREADY IS: THE LEVEL'S ROUTENAME GETS '404'. NOTHING READ
+    // AFTER THAT VALUE IS KEPT.
+    if (add404s === true && pathsLengthAtValuePastDeepestLevel > 0) {
+      paths.splice(pathsLengthAtValuePastDeepestLevel)
+      routedValuesArr.splice(pathsLengthAtValuePastDeepestLevel)
+      routedValuesArr[pathsLengthAtValuePastDeepestLevel - 1] = '404'
+    }
+
     const routeData = zipObj(paths, routedValuesArr)
     const pathInnermost = this.getLastArrVal(paths)
     return { paths, pathInnermost, routeData, routeValue }
@@ -388,7 +421,83 @@ export class SpyneUtilsChannelRouteUrl {
     return obj
   }
 
-  static convertQueryStrToParams(topLevelRoute, str, regexTokens) {
+  static routePathTakesAnyValue(routePathObj = {}) {
+    //
+    //       A LEVEL OF THE ROUTE CONFIG TAKES ANY VALUE WHEN
+    //       1. IT HAS NO OPTIONS OF ITS OWN, ONLY ITS routeName: NO RULE MEANS ANY VALUE
+    //       2. IT HAS A routePath DIRECTLY INSIDE IT: THAT IS THE LEVEL BELOW EVERY VALUE
+    //          THAT IS NOT ONE OF ITS NAMED OPTIONS
+    //       add404s LEAVES SUCH A LEVEL OPEN, IN EVERY FORMAT. A 404 KEY WRITTEN BY HAND
+    //       IN A LEVEL WITH NO OTHER OPTIONS IS AN OPTION: THAT LEVEL IS CLOSED.
+    //
+    const isOptionKey = (key) => ['routeName', 'routePath'].includes(key) === false
+    return has('routePath', routePathObj) || keys(routePathObj).filter(isOptionKey).length === 0
+  }
+
+  static getRouteNamesFromRoutePath(routePathObj, routeNamesArr = []) {
+    // EVERY routeName OF THE ROUTE CONFIG, FROM THIS LEVEL DOWN
+    const addRouteNames = (key) => {
+      const val = routePathObj[key]
+      if (key === 'routeName' && is(String, val) && routeNamesArr.includes(val) === false) {
+        routeNamesArr.push(val)
+      } else if (is(Object, val) && is(Array, val) === false) {
+        this.getRouteNamesFromRoutePath(val, routeNamesArr)
+      }
+    }
+    keys(routePathObj).forEach(addRouteNames)
+    return routeNamesArr
+  }
+
+  static addRoute404sToQueryParams(topLevelRoute, routeData, paths) {
+    //
+    //       FOR add404s: THE QUERY FORMAT NAMES ITS VALUES, SO THE ROUTE CONFIG IS WALKED
+    //       BY routeName, ONE LEVEL AT A TIME, THE WAY THE SLASH FORMAT WALKS IT BY POSITION.
+    //       1. A VALUE THAT ITS LEVEL DOES NOT DEFINE GETS '404'
+    //       2. A ROUTE VALUE PAST THE DEEPEST LEVEL OF THE BRANCH GIVES THAT LEVEL '404'
+    //       PARAMETERS THAT ARE NOT A routeName OF THE CONFIG ARE NOT ROUTE VALUES AND ARE LEFT ALONE.
+    //
+    const isOptionKey = (key) => ['routeName', 'routePath', '404'].includes(key) === false
+    const isNotEmpty = complement(either(isEmpty, isNil))
+    const levelNamesArr = []
+    let latestObj = topLevelRoute
+
+    while (latestObj !== undefined && has(latestObj.routeName, routeData) && levelNamesArr.includes(latestObj.routeName) === false) {
+      const routeName = latestObj.routeName
+      // A PARAMETER WRITTEN WITHOUT A VALUE (?pageId) IS READ AS AN EMPTY ONE
+      const currentValue = is(String, routeData[routeName]) ? routeData[routeName] : ''
+      levelNamesArr.push(routeName)
+
+      // A LEVEL WITH NO OPTIONS OF ITS OWN, OR WITH A routePath DIRECTLY INSIDE IT, TAKES ANY VALUE
+      const levelTakesAnyValue = this.routePathTakesAnyValue(latestObj)
+      const valueIsOptionKey = isOptionKey(currentValue) && has(currentValue, latestObj)
+
+      if (levelTakesAnyValue === false && valueIsOptionKey === false && this.checkIfValueShouldMapToParam(latestObj, currentValue) === '404') {
+        routeData[routeName] = '404'
+      }
+
+      // THE NEXT LEVEL: THE ONE BELOW THE KEY THAT IS THE VALUE ITSELF, WHEN THAT KEY HAS ONE.
+      // OTHERWISE THE ONE BELOW THE KEY THAT MATCHES THE VALUE AS A PATTERN, AS THE SLASH FORMAT READS IT.
+      const objectFromOwnKey = valueIsOptionKey ? path([currentValue, 'routePath'], latestObj) : undefined
+      const levelObj = this.checkIfParamValueMatchesRegex(currentValue, latestObj)
+      const objectFromStr = objectFromOwnKey !== undefined ? objectFromOwnKey : path([currentValue, 'routePath'], levelObj)
+      latestObj = objectFromStr !== undefined ? objectFromStr : path(['routePath'], levelObj)
+    }
+
+    const routeNamesArr = this.getRouteNamesFromRoutePath(topLevelRoute)
+    const isValuePastDeepestLevel = (key) => routeNamesArr.includes(key) && levelNamesArr.includes(key) === false && isNotEmpty(routeData[key])
+
+    if (keys(routeData).some(isValuePastDeepestLevel)) {
+      const deepestRouteName = levelNamesArr.length > 0 ? last(levelNamesArr) : topLevelRoute.routeName
+      routeData[deepestRouteName] = '404'
+      if (paths.includes(deepestRouteName) === false) {
+        paths = [deepestRouteName].concat(paths)
+      }
+    }
+
+    return { routeData, paths }
+  }
+
+  static convertQueryStrToParams(topLevelRoute, str, regexTokens, add404s = false) {
     const queryRe = /^([?])?(.*)$/
     const routeValue = str
     const strArr = str.replace(queryRe, '$2')
@@ -401,6 +510,10 @@ export class SpyneUtilsChannelRouteUrl {
     if (isEmpty(str) === true) {
       routeData = this.createDefaultParamFromEmptyStr(topLevelRoute, str, regexTokens)
       paths = keys(routeData)
+    } else if (add404s === true) {
+      const routeDataAndPaths = this.addRoute404sToQueryParams(topLevelRoute, routeData, paths)
+      routeData = routeDataAndPaths.routeData
+      paths = routeDataAndPaths.paths
     }
     const pathInnermost = this.getLastArrVal(paths)
 
@@ -415,12 +528,14 @@ export class SpyneUtilsChannelRouteUrl {
     const type = t !== undefined ? t : routeConfig.type
     const regexTokens = defaultTo({}, prop('regexTokens', routeConfig))
     const topLevelRoute = routeConfig.routes.routePath
+    // ONLY WHEN add404s IS SET IN THE ROUTE CONFIG ARE ADDRESSES CHECKED PAST EACH LEVEL'S OWN 404
+    const add404s = routeConfig.add404s === true
 
     if (type === 'query') {
-      return this.convertQueryStrToParams(topLevelRoute, str)
+      return this.convertQueryStrToParams(topLevelRoute, str, regexTokens, add404s)
     }
     str = addSlash(str)
 
-    return this.convertSlashRouteStrToParamsObj(topLevelRoute, str, regexTokens)
+    return this.convertSlashRouteStrToParamsObj(topLevelRoute, str, regexTokens, add404s)
   }
 }

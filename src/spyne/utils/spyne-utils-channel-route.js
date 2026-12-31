@@ -211,7 +211,6 @@ export class SpyneUtilsChannelRoute {
 
     const transduceConfig = (arr) => {
       const [key, val] = arr
-      const obj404 = add404s ? { 404: '.+' } : {}
       const isObj = is(Object, val)
       const isArr = is(Array, val)
       const iterObj = isObj === true && isArr === false
@@ -219,6 +218,9 @@ export class SpyneUtilsChannelRoute {
       if (iterObj) {
         arr[1] = configMapperFn(arr[1])
         if (isRoutePath) {
+          // A LEVEL THAT TAKES ANY VALUE (NO OPTIONS OF ITS OWN, OR A routePath DIRECTLY INSIDE IT)
+          // IS NOT GIVEN THE 404 OPTION: WITH IT, EVERY VALUE THAT IS NOT A NAMED OPTION WOULD BE A 404.
+          const obj404 = add404s && SpyneUtilsChannelRouteUrl.routePathTakesAnyValue(arr[1]) === false ? { 404: '.+' } : {}
           arr[1] = compose(mergeDeepRight(obj404), fromPairs, map(parseRoutePath), toPairs)(arr[1])
         }
       }
