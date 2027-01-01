@@ -5,9 +5,10 @@ import { SpyneAppProperties } from './utils/spyne-app-properties.js'
 import { sanitizeHTMLConfigure } from './utils/sanitize-html.js'
 import { sanitizeDataConfigure } from './utils/sanitize-data.js'
 import { addPluginsToggleWindowEvents } from './utils/spyne-plugins-toggle.js'
+import { scheduleConsoleBanner } from './utils/console-banner.js'
 
 const _channels = new ChannelsMap()
-const version = '0.28.0'
+const version = '0.28.1'
 
 class SpyneApplication {
   /**
@@ -42,7 +43,7 @@ class SpyneApplication {
   init(config = {}, testMode = false) {
     // this.channels = new ChannelsMap();
     /*!
-     * Spyne 0.28.0
+     * Spyne 0.28.1
      * https://spynejs.org
      *
      * @license
@@ -95,6 +96,11 @@ class SpyneApplication {
       allowToggling: undefined,
       // The key combination that does it.
       pluginsToggleKeys: 'ctrl+alt+p',
+      // A message in the browser's console that says the site is built with
+      // SpyneJS. It is off unless an app sets this to true, and then it is printed
+      // once for each page load, outside a development build, a test and a browser
+      // that a program is driving (utils/console-banner.js).
+      consoleBanner: false,
       tmp: {},
       ephemeralProps: {},
       tmpProps: {},
@@ -157,6 +163,8 @@ class SpyneApplication {
 
     sanitizeHTMLConfigure(SpyneAppProperties.config);
     sanitizeDataConfigure(SpyneAppProperties.config);
+
+    scheduleConsoleBanner(SpyneAppProperties.config, { testMode });
 
   }
 

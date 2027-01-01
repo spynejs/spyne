@@ -1,6 +1,6 @@
 {
   "name": "spyne",
-  "version": "0.28.0",
+  "version": "0.28.1",
   "description": "SpyneJS Core: a frontend application framework that keeps generated code understandable as agents continue to change it.",
   "sideEffects": true,
   "main": "./lib/spyne.esm.js",
